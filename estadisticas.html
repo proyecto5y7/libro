@@ -123,8 +123,9 @@ h1{font-family:var(--serif);font-weight:400;font-size:clamp(1.8rem,5vw,2.6rem);m
       <div class="leyenda"><span><i class="punto p-pag"></i>Página por página</span><span><i class="punto p-doble"></i>Doble página</span></div>
       <div class="rango" role="group" aria-label="Rango de días">
         <button type="button" data-dias="7" aria-pressed="false">7 días</button>
-        <button type="button" data-dias="30" aria-pressed="true">30 días</button>
+        <button type="button" data-dias="30" aria-pressed="false">30 días</button>
         <button type="button" data-dias="90" aria-pressed="false">90 días</button>
+        <button type="button" data-dias="0" aria-pressed="true">Todo</button>
       </div>
     </div>
     <div class="barras" id="barras"></div>
@@ -142,7 +143,7 @@ h1{font-family:var(--serif);font-weight:400;font-size:clamp(1.8rem,5vw,2.6rem);m
 <script>
 const SUPABASE = "https://chxjofburbhutchqegsv.supabase.co";
 const CLAVE    = "sb_publishable_XSxUHSrFO4JNVRl4EeYoRA_yBmpaFOe";
-let dias = 30;
+let dias = 0;   /* 0 = todo el histórico, desde la primera descarga */
 
 const rpc = (fn, args = {}) => fetch(`${SUPABASE}/rest/v1/rpc/${fn}`, {
   method: "POST",
@@ -180,15 +181,18 @@ function pintarDias(filas){
       <div class="seg-doble" style="height:${d / max * 100}%"></div>
     </div>`;
   }).join("") + (filas.every(f => +f.pag + +f.doble === 0) ? `<div class="vacio">Todavía no hay descargas en este rango</div>` : "");
-  document.getElementById("ejeIni").textContent = filas.length ? fechaCorta(filas[0].dia) : "";
-  document.getElementById("ejeFin").textContent = filas.length ? fechaCorta(filas[filas.length - 1].dia) : "";
+  /* En el histórico completo las fechas llevan el año, para no confundirse. */
+  const f = iso => dias ? fechaCorta(iso) : new Date(...iso.split("-").map((v, i) => i === 1 ? v - 1 : +v))
+    .toLocaleDateString("es-CR", { day:"numeric", month:"short", year:"numeric" });
+  document.getElementById("ejeIni").textContent = filas.length ? f(filas[0].dia) : "";
+  document.getElementById("ejeFin").textContent = filas.length ? f(filas[filas.length - 1].dia) : "";
 }
 
 async function cargar(){
   const main = document.getElementById("contenido"), err = document.getElementById("error");
   main.classList.add("cargando");
   try{
-    const [res, porDia] = await Promise.all([rpc("libro5y7_resumen"), rpc("libro5y7_por_dia", { dias })]);
+    const [res, porDia] = await Promise.all([rpc("libro5y7_resumen"), (dias ? rpc("libro5y7_por_dia", { dias }) : rpc("libro5y7_historico"))]);
     pintarResumen(res);
     pintarDias(porDia);
     err.hidden = true;
